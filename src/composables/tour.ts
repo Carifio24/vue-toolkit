@@ -1,36 +1,41 @@
 import { computed, Ref, ref, watch } from "vue";
 import { clamp } from "..";
 
-type TourStepSetupFunction = (step: number, oldStep?: number) => Promise<void>;
+type TourStepSetupFunction<O> = (step: number, oldStep?: number, options?: O) => Promise<void>;
 
-export interface BaseTourStepContent {
+export interface BaseTourStepOptions {
+  force?: boolean;
+  instant?: boolean;
+}
+
+export interface BaseTourStepContent<O extends BaseTourStepOptions & Partial<O>> {
   id: string;
   title: string;
   text: string[];
   instaText?: string;
-  setup?: TourStepSetupFunction;
+  setup?: TourStepSetupFunction<O>;
   awaitSetup?: boolean;
 }
 
-export interface UseTourOptions<T extends BaseTourStepContent> {
-  steps: T[];
+export interface UseTourOptions<O extends BaseTourStepOptions & Partial<O>, S extends BaseTourStepContent<O>> {
+  steps: S[];
   initialStep?: number;
   /** run the initial step's setup() as soon as the tour is created. Default: false */
   autostart?: boolean;
 }
 
-export interface Tour<T extends BaseTourStepContent> {
+export interface Tour<O extends BaseTourStepOptions, S extends BaseTourStepContent<O>> {
   stepID: Ref<string>;
   stepIndex: Ref<number>;
-  steps: T[];
+  steps: S[];
   length: number;
-  stepContent: Ref<T>;
-  goToStep: (step: number, force?: boolean) => Promise<void>;
+  stepContent: Ref<S>;
+  goToStep: (step: number, options?: O) => Promise<void>;
   next: () => Promise<void>;
   previous: () => Promise<void>;
 };
 
-export function useTour<T extends BaseTourStepContent>(options: UseTourOptions<T>): Tour<T> {
+export function useTour<O extends BaseTourStepOptions & Partial<O>, S extends BaseTourStepContent<O>>(options: UseTourOptions<O,S>): Tour<O,S> {
   const steps = options.steps;
   const stepNumber = clamp(options.initialStep ?? 0, 0, steps.length - 1);
   const stepIndex = ref(stepNumber);
@@ -51,21 +56,21 @@ export function useTour<T extends BaseTourStepContent>(options: UseTourOptions<T
     }
   });
 
-  async function goToStep(newStep: number | string, force=false) {
+  async function goToStep(newStep: number | string, options?: O) {
     if (typeof newStep === "number") {
-      return updateStep(newStep, stepIndex.value, force);
+      return updateStep(newStep, stepIndex.value, options);
     } else {
       const index = steps.findIndex(s => s.id === newStep);
       if (index > -1) {
-        return updateStep(index, stepIndex.value, force);
+        return updateStep(index, stepIndex.value, options);
       }
       console.warn(`No step found with ID ${newStep}`);
     }
   }
 
-  async function updateStep(newStep: number, oldStep?: number, force=false) {
+  async function updateStep(newStep: number, oldStep?: number, options?: O) {
     const clampedNew = clamp(newStep, 0, steps.length - 1);
-    if (clampedNew === oldStep  && !force) {
+    if (clampedNew === oldStep  && !options?.force) {
       return;
     }
 
@@ -73,28 +78,28 @@ export function useTour<T extends BaseTourStepContent>(options: UseTourOptions<T
     const setup = newStepContent.setup;
     if (setup) {
       if (newStepContent.awaitSetup ?? true) {
-        await setup(clampedNew, oldStep);
+        await setup(clampedNew, oldStep, options);
       } else {
-        setup(clampedNew, oldStep);
+        setup(clampedNew, oldStep, options);
       }
     }
     stepIndex.value = newStep;
   }
 
   if (options.autostart) {
-    updateStep(stepIndex.value, stepIndex.value, true);
+    updateStep(stepIndex.value, stepIndex.value);
   }
 
   watch(stepIndex, (newStep: number, oldStep: number) => {
-    updateStep(newStep, oldStep, false);
+    updateStep(newStep, oldStep);
   });
 
-  async function next() {
-    stepIndex.value += 1;
+  async function next(options?: O) {
+    updateStep(stepIndex.value + 1, stepIndex.value, options);
   }
 
-  async function previous() {
-    stepIndex.value -= 1;
+  async function previous(options?: O) {
+    updateStep(stepIndex.value - 1, stepIndex.value, options);
   }
 
   return {
