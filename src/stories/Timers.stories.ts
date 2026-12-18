@@ -6,7 +6,6 @@ import "./stories.css";
 import { createTrackingTimer, createValuesTrackingTimer } from "../tracking_timer";
 
 const meta: Meta = {
-  tags: ["autodocs"],
   title: "Vue Toolkit/Utilities/Timers",
 };
 
@@ -61,7 +60,7 @@ interface TimeItem {
   time: number;
 }
 
-export const ValueTimer: Story = {
+export const ValuesTimer: Story = {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   render: (args: any) => {
@@ -85,11 +84,14 @@ export const ValueTimer: Story = {
                 color="primary"
                 rounded="0"
                 mandatory
+                border
+                divided
               >
                 <v-btn
                   v-for="(option, index) in [...options, null]"
                   :key="index"
                   :value="option"
+                  :color="option ? 'primary' : 'error'"
                 >
                   {{ option ?? "None" }}
                 </v-btn>
@@ -143,6 +145,13 @@ export const ValueTimer: Story = {
           if (!gotCurrent && value.value) {
             timeData.push({ option: value.value, time: timer.getTotalTime() });
           }
+
+          timeData.sort((itemA, itemB) => {
+            if (itemA.option == null && itemB.option == null) return 0;
+            if (itemA.option == null) return 1;
+            if (itemB.option == null) return -1;
+            return itemA.option.localeCompare(itemB.option);
+          });
 
           tableTimes.value = timeData;
         });
