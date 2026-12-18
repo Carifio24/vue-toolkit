@@ -61,6 +61,9 @@ export function createValuesTrackingTimer<V, K=V>(options: {
   const times: Map<K, number> = new Map();
 
   watch(options.reference, (_value: V, oldValue: V) => {
+    if (!(options.trackNullish || oldValue)) {
+      return;
+    }
     const oldKey = getKey(oldValue);
     const time = timer.getTotalTime();
     const oldTime = (times.get(oldKey) ?? 0) + time;
@@ -68,10 +71,26 @@ export function createValuesTrackingTimer<V, K=V>(options: {
     timer.reset();
   });
 
+  function getTime(value: V): number | undefined {
+    const key = getKey(value);
+    const current = (key === getKey(options.reference.value));
+    let time = times.get(key);
+    if (time != undefined && current) {
+      time = (time ?? 0) + timer.getTotalTime();
+    }
+    return time;
+  }
+
+  function reset() {
+    times.clear();
+    timer.reset();
+  }
+
   return {
     active,
     timer,
-    times,
+    getTime,
     getKey,
+    reset,
   };
 }
