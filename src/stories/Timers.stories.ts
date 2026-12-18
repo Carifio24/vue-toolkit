@@ -32,7 +32,7 @@ export const Timer: Story = {
                 inset
                 color="primary"
               />
-              <p>This timer's current total: {{ timeValue }} ms</p>
+              <p>The timer's current total: {{ timeValue }} ms</p>
               <v-btn
                 class="ma-5"
                 @click="timer.reset()"
