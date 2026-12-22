@@ -1,10 +1,12 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 import { Meta, StoryContext, StoryObj } from "@storybook/vue3-vite";
-import { expect, userEvent, waitFor, within } from "@storybook/test";
+import { expect } from "@storybook/test";
 import { ref, type Ref } from "vue";
 
 import "./stories.css";
 import { createTrackingTimer, createValuesTrackingTimer } from "../tracking_timer";
+import { sleep } from "../utils";
+import { expectWithinTolerance } from "./utils";
 
 const meta: Meta = {
   title: "Vue Toolkit/Utilities/Timers",
@@ -14,11 +16,35 @@ export default meta;
 type Story = StoryObj;
 type Args = Story["args"];
 
-export const Timer: Story = {
+type TimerLoaded = {
+  active: Ref<boolean>;
+  timer: ReturnType<typeof createTrackingTimer>;
+};
+
+function timerLoader(): TimerLoaded {
+  const active = ref(false);
+  const timer = createTrackingTimer({ active });
+  return { active, timer };
+}
+
+function getTimerLoaded(ctx: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  render: (args: any) => {
-    const active = ref(false);
-    const timer = createTrackingTimer({ active });
+  loaded: Record<string,any>
+}) {
+  return ctx.loaded as TimerLoaded;
+}
+
+export const Timer: Story = {
+
+  parameters: {
+    docs: {
+      story: { autoplay: false },
+    },
+  },
+
+  loaders: [timerLoader],
+  render: (args, ctx) => {
+    const { active, timer } = getTimerLoaded(ctx);
     const timeValue = ref(0);
 
     return {
@@ -33,7 +59,7 @@ export const Timer: Story = {
                 inset
                 color="primary"
               />
-              <p>The timer's current total: {{ timeValue }} ms</p>
+              <p>The timer's current total: <strong>{{ timeValue }} ms</strong></p>
               <v-btn
                 class="ma-5"
                 @click="timer.reset()"
@@ -54,6 +80,36 @@ export const Timer: Story = {
     };
   },
   args: {},
+  play: async (context: StoryContext<Args>) => {
+    const tolerance = 50;
+    const { active, timer } = getTimerLoaded(context);
+    const canvasElement = context.canvasElement;
+    const label = canvasElement.querySelector("p strong");
+
+    function getLabelValue() {
+      return Number(label?.textContent.split(" ")[0]);
+    }
+
+    expect(timer.getTotalTime()).toEqual(0);
+    expect(getLabelValue()).toEqual(0);
+
+    active.value = true;
+    await sleep(1234);
+    expectWithinTolerance(timer.getTotalTime(), 1234, tolerance);
+    expectWithinTolerance(getLabelValue(), 1234, tolerance);
+
+    active.value = false;
+    await sleep(107);
+    expectWithinTolerance(timer.getTotalTime(), 1234, tolerance);
+    expectWithinTolerance(getLabelValue(), 1234, tolerance);
+
+    active.value = true;
+    await sleep(239);
+    expectWithinTolerance(timer.getTotalTime(), 1473, tolerance);
+    expectWithinTolerance(getLabelValue(), 1473, tolerance);
+
+    active.value = false;
+  },
 };
 
 const OPTIONS = ["A", "B", "C", "D"] as const;
@@ -68,9 +124,9 @@ type ValuesTimerLoaded = {
   value: Ref<Option | null>;
   tableTimes: Ref<TimeItem[]>;
   tracking: ValuesTracking,
-}
+};
 
-const valuesTimerLoader = async (): Promise<ValuesTimerLoaded> => {
+function valuesTimerLoader(): ValuesTimerLoaded {
   const value = ref<Option | null>(null);
   const tracking = createValuesTrackingTimer({
     reference: value,
@@ -83,7 +139,10 @@ const valuesTimerLoader = async (): Promise<ValuesTimerLoaded> => {
   };
 };
 
-function getValuesTimerLoaded(ctx: { loaded: Record<string,any> }) {
+function getValuesTimerLoaded(ctx: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  loaded: Record<string,any>
+}) {
   return ctx.loaded as ValuesTimerLoaded;
 }
 
@@ -122,16 +181,15 @@ function tableDataFromTimes(
 
 export const ValuesTimer: Story = {
 
-  loaders: [],
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  loaders: [valuesTimerLoader],
   render: (args, ctx) => {
     const { value, tableTimes, tracking } = getValuesTimerLoaded(ctx);
     const { timer, reset } = tracking;
 
     function resetData() {
-       reset();
-       tableTimes.value = [];
-     }
+      reset();
+      tableTimes.value = [];
+    }
 
     return {
       components: {},
@@ -196,10 +254,10 @@ export const ValuesTimer: Story = {
   },
   args: {},
   play: async (context: StoryContext<Args>) => {
-    const { value, tableTimes, tracking } = getValuesTimerLoaded(context);
+    const tolerance = 50;
+    const { value } = getValuesTimerLoaded(context);
     const canvasElement = context.canvasElement;
-    const canvas = within(canvasElement);
-    const table = document.querySelector(".v-table tbody");
+    const table = canvasElement.querySelector(".v-table tbody");
 
     function getTableRow(rowIndex: number): HTMLTableRowElement | null {
       return table?.querySelectorAll("tr")[rowIndex] ??  null;
@@ -207,14 +265,51 @@ export const ValuesTimer: Story = {
 
     function getTableValue(rowIndex: number): number {
       const row = getTableRow(rowIndex);
+      console.log(row);
       if (!row) { return NaN; }
       const cell = row?.querySelectorAll("td")[1];
-      return Number(cell?.textContent);
+      return Number(cell?.textContent.split(" ")[0]);
     }
 
     value.value = "B";
-    setTimeout(() => {
-    });
-    
+    await sleep(1000);
+    expectWithinTolerance(getTableValue(0), 1000, tolerance);
+
+    value.value = "A";
+    await sleep(500);
+    expectWithinTolerance(getTableValue(0), 500, tolerance);
+    expectWithinTolerance(getTableValue(1), 1000, tolerance);
+
+    value.value = "B";
+    await sleep(325);
+    expectWithinTolerance(getTableValue(0), 500, tolerance);
+    expectWithinTolerance(getTableValue(1), 1325, tolerance);
+
+    value.value = "D";
+    await sleep(227);
+    expectWithinTolerance(getTableValue(0), 500, tolerance);
+    expectWithinTolerance(getTableValue(1), 1325, tolerance);
+    expectWithinTolerance(getTableValue(2), 227, tolerance);
+
+    value.value = "C";
+    await sleep(706);
+    expectWithinTolerance(getTableValue(0), 500, tolerance);
+    expectWithinTolerance(getTableValue(1), 1325, tolerance);
+    expectWithinTolerance(getTableValue(2), 706, tolerance);
+    expectWithinTolerance(getTableValue(3), 227, tolerance);
+
+    value.value = null;
+    await sleep(1579);
+    expectWithinTolerance(getTableValue(0), 500, tolerance);
+    expectWithinTolerance(getTableValue(1), 1325, tolerance);
+    expectWithinTolerance(getTableValue(2), 706, tolerance);
+    expectWithinTolerance(getTableValue(3), 227, tolerance);
+
+    value.value = "C";
+    await sleep(1102);
+    expectWithinTolerance(getTableValue(0), 500, tolerance);
+    expectWithinTolerance(getTableValue(1), 1325, tolerance);
+    expectWithinTolerance(getTableValue(2), 1808, tolerance);
+    expectWithinTolerance(getTableValue(3), 227, tolerance);
   },
 };
