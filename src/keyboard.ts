@@ -39,6 +39,8 @@ export class WWTKeyboardControlHandler {
   #actionKeys: ActionKeys;
   #modifierState: ModifierState;
   #rollAmount: number;
+  #keydownHandler: EventListener;
+  #keyupHandler: EventListener;
 
   constructor(
     store: WWTEngineStore,
@@ -66,8 +68,18 @@ export class WWTKeyboardControlHandler {
       rollCounterClockwise: options?.rollCounterClockwise ?? [{ code: "KeyE" }],
     };
 
-    this.target.addEventListener("keydown", this.#keydownHandler.bind(this) as EventListener);
-    this.target.addEventListener("keyup", this.#keyupHandler.bind(this) as EventListener);
+    this.#keydownHandler = ((event: KeyboardEvent) => {
+      this.#keysPressed.add(event.code);
+      this.#updateModifierState(event);
+    }) as EventListener;
+
+    this.#keyupHandler = ((event: KeyboardEvent) => {
+      this.#keysPressed.delete(event.code);
+      this.#updateModifierState(event);
+    }) as EventListener;
+
+    this.target.addEventListener("keydown", this.#keydownHandler);
+    this.target.addEventListener("keyup", this.#keyupHandler);
     this.store.waitForReady().then(() => {
       this.store.addFrameCallback(() => {
         this.#doActions();
@@ -75,14 +87,9 @@ export class WWTKeyboardControlHandler {
     });
   }
 
-  #keydownHandler(event: KeyboardEvent) {
-    this.#keysPressed.add(event.code);
-    this.#updateModifierState(event);
-  }
-
-  #keyupHandler(event: KeyboardEvent) {
-    this.#keysPressed.delete(event.code);
-    this.#updateModifierState(event);
+  [Symbol.dispose]() {
+    this.target.removeEventListener("keydown", this.#keydownHandler);
+    this.target.removeEventListener("keyup", this.#keyupHandler);
   }
 
   #updateModifierState(event: KeyboardEvent) {
