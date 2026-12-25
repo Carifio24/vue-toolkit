@@ -1,3 +1,4 @@
+import type { FrameCallback } from "@wwtelescope/engine";
 import { engineStore } from "@wwtelescope/engine-pinia";
 
 type WWTEngineStore = ReturnType<typeof engineStore>;
@@ -25,6 +26,7 @@ export type WWTControlHandlerOptions = Partial<ActionKeys> & {
   zoomFactor?: number;
   rollMax?: number;
   rollAcceleration?: number;
+  active?: boolean;
 };
 
 export class WWTKeyboardControlHandler {
@@ -35,12 +37,14 @@ export class WWTKeyboardControlHandler {
   rollAcceleration: number;
   target: EventTarget;
 
+  #active: boolean;
   #keysPressed: Set<string>;
   #actionKeys: ActionKeys;
   #modifierState: ModifierState;
   #rollAmount: number;
   #keydownHandler: EventListener;
   #keyupHandler: EventListener;
+  #frameCallback: FrameCallback;
 
   constructor(
     store: WWTEngineStore,
@@ -55,6 +59,7 @@ export class WWTKeyboardControlHandler {
     this.rollAcceleration = options?.rollAcceleration ?? 0.7;
     this.#rollAmount = 0;
 
+    this.#active = options?.active ?? true;
     this.#modifierState = { ctrl: false, alt: false, shift: false, meta: false };
     this.#keysPressed = new Set();
     this.#actionKeys = {
@@ -80,16 +85,20 @@ export class WWTKeyboardControlHandler {
 
     this.target.addEventListener("keydown", this.#keydownHandler);
     this.target.addEventListener("keyup", this.#keyupHandler);
-    this.store.waitForReady().then(() => {
-      this.store.addFrameCallback(() => {
+    this.#frameCallback = () => {
+      if (this.#active) {
         this.#doActions();
-      });
+      }
+    };
+    this.store.waitForReady().then(() => {
+      this.store.addFrameCallback(this.#frameCallback);
     });
   }
 
   [Symbol.dispose]() {
     this.target.removeEventListener("keydown", this.#keydownHandler);
     this.target.removeEventListener("keyup", this.#keyupHandler);
+    this.store.removeFrameCallback(this.#frameCallback);
   }
 
   #updateModifierState(event: KeyboardEvent) {
@@ -179,6 +188,14 @@ export class WWTKeyboardControlHandler {
       this.store.tilt({ x: this.#rollAmount, y: this.#rollAmount });
     }
 
+  }
+
+  isActive(): boolean {
+    return this.#active;
+  }
+
+  setActive(active: boolean) {
+    this.#active = active;
   }
 
 }
