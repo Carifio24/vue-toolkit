@@ -7,8 +7,17 @@ import "./stories.css";
 import { WWTKeyboardControlHandler } from "../keyboard";
 
 const meta: Meta = {
-  tags: ["autodocs"],
   title: "Vue Toolkit/Utilities/Keyboard Controls",
+  argTypes: {
+    zoomIn: { control: "object" },
+    zoomOut: { control: "object" },
+    moveUp: { control: "object" },
+    moveLeft: { control: "object" },
+    moveDown: { control: "object" },
+    moveRight: { control: "object" },
+    rollClockwise: { control: "object" },
+    rollCounterClockwise: { control: "object" },
+  },
 };
 
 export default meta;
@@ -35,5 +44,14 @@ export const Primary: Story = {
       },
     };
   },
-  args: {},
+  args: {
+    zoomIn: [{ code: "KeyI" }],
+    zoomOut: [{ code: "KeyO" }],
+    moveUp: [{ code: "KeyW" }],
+    moveLeft: [{ code: "KeyA" }],
+    moveDown: [{ code: "KeyS" }],
+    moveRight: [{ code: "KeyD" }],
+    rollClockwise: [{ code: "KeyQ" }],
+    rollCounterClockwise: [{ code: "KeyE" }],
+  },
 };

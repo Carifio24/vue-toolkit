@@ -1,11 +1,10 @@
 import type { FrameCallback } from "@wwtelescope/engine";
-import { engineStore } from "@wwtelescope/engine-pinia";
 
-type WWTEngineStore = ReturnType<typeof engineStore>;
+import type { WWTEngineStore } from "./types";
 
 const MODIFIERS = ["ctrl", "alt", "shift", "meta"] as const;
-type Modifier = typeof MODIFIERS[number];
-type ModifierState = Record<Modifier, boolean>;
+export type Modifier = typeof MODIFIERS[number];
+export type ModifierState = Record<Modifier, boolean>;
 
 interface KeyPressInfo {
   code: string;
